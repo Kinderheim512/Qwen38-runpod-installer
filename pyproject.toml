@@ -1,0 +1,91 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "qwen38-runpod-installer"
+version = "0.0.0.dev0"
+description = "Qwen3.8-27B RunPod Intelligent Installer — Deployment Intelligence Engine (en développement, ÉTAPE 5)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "TBD" }
+authors = [{ name = "TBD" }]
+classifiers = [
+    "Private :: Do Not Upload",
+    "Programming Language :: Python :: 3.11",
+    "Operating System :: POSIX :: Linux",
+]
+
+# ÉTAPE 4.2 §1 : Pydantic v2 est la stratégie retenue pour tous les contrats internes
+# sérialisables (HardwareProfile, DeploymentPlan, registres, rapports). PyYAML est ajouté
+# en ÉTAPE 5.2 pour le Registry Loader (ÉTAPE 4.2 §2 : entrées registry/*/data/*.yaml,
+# registry/hardware_defaults.yaml) — un seul parser YAML (ÉTAPE 5.2 §29). Aucune autre
+# dépendance runtime n'est ajoutée à ce stade (ÉTAPE 5.0 §8 : pas de dépendances lourdes
+# prématurées — torch/vllm/sglang/llama.cpp/transformers/CUDA sont explicitement exclus).
+dependencies = [
+    "pydantic>=2.6,<3",
+    "PyYAML>=6.0,<7",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-mock>=3.14",
+    "ruff>=0.6",
+    "mypy>=1.10",
+    "types-PyYAML>=6.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["qwen38_installer"]
+
+# --------------------------------------------------------------------------------
+# pytest — structure tests/{unit,integration,golden,simulation} (ÉTAPE 4.2 §1 / §33)
+# --------------------------------------------------------------------------------
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "unit: tests unitaires sans dépendance GPU/réseau",
+    "integration: tests d'intégration entre modules",
+    "golden: tests golden (spécification exécutable, ÉTAPE 4.2 §34)",
+    "simulation: tests utilisant le HardwareSimulator (ÉTAPE 4.2 §35)",
+]
+
+# --------------------------------------------------------------------------------
+# Ruff — linter + formatter unique retenu pour cette étape (ÉTAPE 5.0 §9 : une seule
+# stratégie de formatage, ne pas multiplier les outils). Décision de tooling locale à
+# 5.0, non prescrite explicitement par l'ÉTAPE 4 — signalée comme telle dans le HANDOFF.
+# --------------------------------------------------------------------------------
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["qwen38_installer", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+# UP042 ("class X(str, Enum) -> class X(StrEnum)") est ignoré intentionnellement :
+# ÉTAPE 4.2 §4 fixe littéralement la syntaxe `class Confidence(str, Enum)` dans le
+# pseudo-code du contrat (repris à l'identique pour tous les enums métier ultérieurs :
+# EvidenceLevel, DeploymentState, CompatibilityVerdict, QualityTier,
+# InstallationMethod, GpuArchitectureFamily, VramSafetyClass, ...). Suivre la
+# suggestion de migration vers `enum.StrEnum` dévierait du contrat sans bénéfice
+# fonctionnel (équivalent sous Python >=3.11) — décision de tooling ÉTAPE 5.2,
+# documentée ici plutôt que supprimée silencieusement à chaque occurrence.
+ignore = ["UP042"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+# --------------------------------------------------------------------------------
+# mypy — type checking. Cohérent avec l'usage systématique de types explicites et de
+# Pydantic v2 dans les contrats (ÉTAPE 4.2 §1/§4).
+# --------------------------------------------------------------------------------
+[tool.mypy]
+python_version = "3.11"
+packages = ["qwen38_installer"]
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_unused_configs = true
+disallow_untyped_defs = false  # assoupli tant que les modules métier ne sont pas encore implémentés

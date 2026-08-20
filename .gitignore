@@ -1,0 +1,55 @@
+# --- Environnements Python ---
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# --- Outils de qualité ---
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# --- Bootstrap install.sh (ÉTAPE 4.2 §1) ---
+.bootstrap-installed
+
+# --- Secrets / environnement ---
+.env
+*.pem
+*.key
+
+# --- Éditeurs / OS ---
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# --- Runtime du projet (déploiement réel, jamais versionné) ---
+# Espace de travail RunPod (modèles, runtimes compilés, benchmarks locaux)
+/workspace/
+deployment-plans/
+*.hardware.json
+logs/
+*.log
+
+# Caches de modèles / téléchargements temporaires
+.cache/
+*.tmp
+*.part
+
+# Artefacts de benchmark locaux non versionnés (le schéma reste dans registry/)
+benchmark/database/real/
+benchmark/database/simulated/
+
+# --- NE JAMAIS ignorer ---
+# Les registries et schemas versionnés (YAML de configuration/registry) restent dans Git,
+# même si l'extension est .yaml : ne pas ajouter de règle générique "*.yaml" ici.

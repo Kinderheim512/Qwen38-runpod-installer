@@ -1,0 +1,31 @@
+# registry/hardware_defaults.yaml
+#
+# Source : ÉTAPE 4.2 §10 (correction obligatoire #4 de l'Audit ÉTAPE 4.1 — sortie des
+# constantes codées en dur du Memory Engine vers ce fichier) + ÉTAPE 4.3 §4 (ajout de
+# download_max_retries / download_retry_backoff_base_s, schema_version -> 1.0.1).
+#
+# Toutes les valeurs ci-dessous sont reprises telles quelles des documents de référence
+# validés. Aucune valeur n'est inventée à l'ÉTAPE 5.0 (règle absolue §12 du brief).
+# Les champs marqués null sont explicitement [TBD] dans les documents de référence —
+# ils ne doivent JAMAIS être remplacés par une valeur par défaut implicite dans le code
+# (voir memory/types.py::UnknownComponentPolicy, ÉTAPE 4.3 §1).
+
+schema_version: "1.0.1"
+
+# Memory Engine (ÉTAPE 4.2 §10)
+runtime_overhead_mib: 1024
+activations_mib: 2048
+safety_margin_percent: 10
+unknown_widening_multiplier: null   # [TBD] — jamais présumé sûr tant que non calibré
+
+# Download Manager (ÉTAPE 4.2 §15)
+download_space_margin: 1.10
+
+# Fallback Engine (ÉTAPE 4.2 §14, source unique depuis ÉTAPE 4.3 §2)
+max_fallback_attempts: 5
+
+# Download Manager — retries réseau/checksum (ÉTAPE 4.3 §4)
+# Compteur DISTINCT de max_fallback_attempts : jamais réutilisé pour les dégradations
+# de configuration (contexte / KV cache / quantization / backend).
+download_max_retries: null              # [TBD]
+download_retry_backoff_base_s: null     # [TBD] — stratégie exacte (linéaire/exponentiel) aussi TBD
