@@ -1,12 +1,16 @@
 """Tests de core/deployment_plan.py — DeploymentPlan (ÉTAPE 4.2 §12).
 
-Les champs `hardware_snapshot`, `memory_estimate`, `explanation` (DeploymentPlan)
-et `backend_verdict` (PlanDecision) sont des PLACEHOLDER `Any` à ce stade — voir
+`hardware_snapshot` (DeploymentPlan) est retypé `HardwareProfile` depuis
+l'ÉTAPE 5.3 — ces tests utilisent désormais une vraie instance minimale de
+`HardwareProfile` (voir `_minimal_hardware_profile`), plus de dict factice.
+
+Les champs `memory_estimate`, `explanation` (DeploymentPlan) et
+`backend_verdict` (PlanDecision) restent des PLACEHOLDER `Any` — voir
 l'avertissement en tête de `core/deployment_plan.py` et
-`docs/handoffs/ARCHITECTURE_ISSUE_5.1.md`. Ces tests utilisent donc des valeurs
-factices simples (dict/str) pour ces champs, PAS de vraies instances de
-`HardwareProfile`/`MemoryEstimate`/`CompatibilityVerdict`/`ExplanationTrace`
-(qui n'existent pas encore)."""
+`docs/handoffs/ARCHITECTURE_ISSUE_5.1.md`. Ces tests utilisent donc encore des
+valeurs factices simples (dict/str) pour ces trois champs, PAS de vraies
+instances de `MemoryEstimate`/`CompatibilityVerdict`/`ExplanationTrace` (qui
+n'existent pas encore)."""
 
 import pytest
 from pydantic import ValidationError
@@ -16,6 +20,57 @@ from qwen38_installer.core.deployment_plan import (
     FallbackAttempt,
     PlanDecision,
 )
+from qwen38_installer.hardware.profile import (
+    GpuArchitectureFamily,
+    GpuRaw,
+    HardwareInterpreted,
+    HardwareProfile,
+    HardwareRaw,
+    StorageMount,
+    VramSafetyClass,
+)
+
+
+def _minimal_hardware_profile() -> HardwareProfile:
+    return HardwareProfile(
+        detected_at="2026-08-20T00:00:00Z",
+        raw=HardwareRaw(
+            gpus=[
+                GpuRaw(
+                    index=0,
+                    model_name="NVIDIA RTX A6000",
+                    vram_total_mib=49140,
+                    vram_free_mib=48000,
+                    driver_version="550.90.07",
+                )
+            ],
+            ram_total_mib=257698,
+            ram_available_mib=200000,
+            cpu_model="AMD EPYC 7763",
+            cpu_core_count=32,
+            cpu_thread_count=64,
+            storage=[
+                StorageMount(
+                    mount_point="/workspace",
+                    filesystem="ext4",
+                    total_bytes=1_000_000_000_000,
+                    free_bytes=500_000_000_000,
+                )
+            ],
+            os_name="Linux",
+            os_version="Ubuntu 22.04",
+            kernel_version="5.15.0-100-generic",
+        ),
+        interpreted=HardwareInterpreted(
+            gpu_architecture_family=GpuArchitectureFamily.AMPERE,
+            fp8_native_support=False,
+            nvfp4_capable=False,
+            gpu_count=1,
+            gpu_homogeneous=True,
+            total_vram_available_mib=49140,
+            vram_safety_class=VramSafetyClass.STANDARD,
+        ),
+    )
 
 
 def _minimal_plan_decision() -> PlanDecision:
@@ -41,7 +96,7 @@ def _minimal_plan() -> DeploymentPlan:
         plan_id="plan-0001",
         created_at="2026-08-16T00:00:00Z",
         installer_version="0.0.0.dev0",
-        hardware_snapshot={"placeholder": True},  # PLACEHOLDER — sera HardwareProfile (5.2+)
+        hardware_snapshot=_minimal_hardware_profile(),
         decision=_minimal_plan_decision(),
         memory_estimate={"placeholder": True},  # PLACEHOLDER — sera MemoryEstimate (5.2+)
         explanation="TBD",  # PLACEHOLDER — sera ExplanationTrace (5.2+)
@@ -90,7 +145,7 @@ def test_deployment_plan_requires_schema_version() -> None:
             plan_id="p",
             created_at="t",
             installer_version="v",
-            hardware_snapshot={},
+            hardware_snapshot=_minimal_hardware_profile(),
             decision=_minimal_plan_decision(),
             memory_estimate={},
             explanation="TBD",

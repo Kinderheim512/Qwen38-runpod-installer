@@ -3,39 +3,38 @@
 Contrat de référence : ÉTAPE 4.2 §12.
 
 ------------------------------------------------------------------------
-AVERTISSEMENT — résolution documentée d'une tension architecturale réelle
+Règle de dépendance clarifiée (ARCHITECTURE_DECISION_5.1A, OPTION C)
 ------------------------------------------------------------------------
 Le contrat ÉTAPE 4.2 §12 exige que `DeploymentPlan`/`PlanDecision`
 référencent directement `HardwareProfile` (hardware/), `MemoryEstimate`
 (memory/), `CompatibilityVerdict` (compatibility/) et `ExplanationTrace`
-(diagnostics/). Or l'ÉTAPE 5.1 (celle-ci) interdit explicitement d'implémenter
-ces modules, ET interdit `core` de dépendre d'eux (§32 : « C'EST CRITIQUE »).
-ÉTAPE 4.2 §37 confirme que ces schémas étaient en réalité prévus pour être
-codés dans LA MÊME vague que `DeploymentPlan » (item 2 « Schemas »), ce qui
-n'entre en tension qu'à cause du découpage 5.0/5.1/5.2 introduit après coup.
+(diagnostics/). La tension initiale avec la règle d'indépendance de `core`
+(ÉTAPE 5.1 §32) a été tranchée par `ARCHITECTURE_DECISION_5.1A.md` (OPTION C) :
 
-Cette tension est documentée intégralement dans
-`docs/handoffs/ARCHITECTURE_ISSUE_5.1.md` (problème, options, recommandation).
-Résolution retenue pour ne pas bloquer 5.1 (décision de tooling, PAS une
-décision architecturale sur la forme finale de ces types) : les 4 champs
-concernés sont typés `Any` avec un commentaire `# PLACEHOLDER` explicite,
-plutôt que d'importer les vraies classes (interdit) ou d'inventer des
-schémas de substitution qui préempteraient les modules futurs (également
-interdit — ÉTAPE 5.1 §31). **Ces champs devront être retypés vers les
-véritables classes dès que hardware/, memory/, compatibility/, diagnostics/
-existeront (ÉTAPE 5.2+)** — voir ARCHITECTURE_ISSUE_5.1.md pour la todo
-précise.
+    `core` PEUT dépendre des SCHÉMAS de données purs des domaines métier
+    (classes Pydantic sans logique, ex. `hardware/profile.py`). `core` NE
+    DOIT JAMAIS dépendre d'un MOTEUR métier (`*/engine.py`, `*/detector.py`,
+    `*/probes.py`, `*/manager.py`).
 
-Conséquence : les méthodes opérationnelles de `DeploymentPlan` définies par
-ÉTAPE 4.2 §12 (`from_candidate`, `save`, `load`, `compare`, `export`) NE SONT
-PAS implémentées ici — elles dépendent de `StorageManager`, du résultat du
-Decision Engine (`scored`) et de `Diagnostics`, tous hors périmètre de
-l'ÉTAPE 5.1 (règle absolue §3/§45). Seule la structure de données (contrats
-Pydantic) est implémentée à ce stade, conformément à l'objectif « contrats
-avant logique » (ÉTAPE 4.2 §37).
+Retypage réalisé à l'ÉTAPE 5.3 (Hardware Detection), premier des quatre
+modules bloquants à être implémenté : `hardware_snapshot` passe de `Any` à
+`HardwareProfile`, en important exclusivement
+`qwen38_installer.hardware.profile` (schéma pur) — jamais
+`hardware.detector` ni `hardware.probes` (moteur, toujours interdit depuis
+`core/`). Les trois autres champs PLACEHOLDER (`memory_estimate`,
+`backend_verdict`, `explanation`) restent `Any` jusqu'à l'implémentation de
+leurs modules respectifs (5.4 Compatibility, 5.5 Memory, 5.12 Diagnostics) —
+voir ARCHITECTURE_DECISION_5.1A.md §13 (plan de migration) pour l'ordre
+prévu.
 
-`core` reste la couche la plus basse (ÉTAPE 5.1 §32) : ce module ne dépend
-que de `core.types` (même package) et de la bibliothèque standard/Pydantic.
+Conséquence inchangée : les méthodes opérationnelles de `DeploymentPlan`
+définies par ÉTAPE 4.2 §12 (`from_candidate`, `save`, `load`, `compare`,
+`export`) NE SONT PAS implémentées ici — elles dépendent de
+`StorageManager`, du résultat du Decision Engine (`scored`) et de
+`Diagnostics`, tous hors périmètre de l'ÉTAPE 5.3 (règle absolue §45 du
+brief 5.3 : ne pas sauter les couches). Seule la structure de données
+(contrats Pydantic) est implémentée à ce stade, conformément à l'objectif
+« contrats avant logique » (ÉTAPE 4.2 §37).
 """
 
 from __future__ import annotations
@@ -45,6 +44,7 @@ from typing import Any, Generic, TypeVar
 from pydantic import BaseModel, Field
 
 from qwen38_installer.core.types import SchemaVersioned
+from qwen38_installer.hardware.profile import HardwareProfile
 
 T = TypeVar("T")
 
@@ -97,13 +97,16 @@ class FallbackAttempt(BaseModel):
 class DeploymentPlan(SchemaVersioned):
     """Plan de déploiement complet (ÉTAPE 4.2 §12).
 
-    Champs PLACEHOLDER (`Any`) — voir avertissement en tête de module :
+    Champs PLACEHOLDER restants (`Any`) — voir avertissement en tête de
+    module :
 
-    - `hardware_snapshot` : sera `HardwareProfile` (hardware/).
-    - `memory_estimate` : sera `MemoryEstimate` (memory/).
-    - `explanation` : sera `ExplanationTrace` (diagnostics/) — déjà noté comme
-      référence différée dans le pseudo-code ÉTAPE 4.2 §12 lui-même
-      (`explanation: "ExplanationTrace"`, en forward reference).
+    - `memory_estimate` : sera `MemoryEstimate` (memory/, ÉTAPE 5.5).
+    - `explanation` : sera `ExplanationTrace` (diagnostics/, ÉTAPE 5.12) —
+      déjà noté comme référence différée dans le pseudo-code ÉTAPE 4.2 §12
+      lui-même (`explanation: "ExplanationTrace"`, en forward reference).
+
+    `hardware_snapshot` est retypé `HardwareProfile` (hardware/profile.py)
+    depuis l'ÉTAPE 5.3 — voir avertissement en tête de module.
 
     Immutabilité : le contrat ÉTAPE 4.2 §12 ne déclare pas explicitement ce
     modèle `frozen`. L'ÉTAPE 5.1 §21 demande de ne pas inventer de stratégie
@@ -118,9 +121,7 @@ class DeploymentPlan(SchemaVersioned):
     plan_id: str
     created_at: str
     installer_version: str
-    hardware_snapshot: Any = Field(
-        description="PLACEHOLDER — sera HardwareProfile (hardware/) à partir de l'ÉTAPE 5.2+."
-    )
+    hardware_snapshot: HardwareProfile
     decision: PlanDecision
     memory_estimate: Any = Field(
         description="PLACEHOLDER — sera MemoryEstimate (memory/) à partir de l'ÉTAPE 5.2+."

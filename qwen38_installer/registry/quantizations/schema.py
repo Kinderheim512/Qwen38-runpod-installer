@@ -1,32 +1,30 @@
 """qwen38_installer.registry.quantizations.schema — QuantizationDescriptor
 (ÉTAPE 4.2 §7).
 
-PLACEHOLDER ARCHITECTURAL — `gpu_architecture_required`
+RETYPAGE `gpu_architecture_required` (ÉTAPE 5.3)
 =========================================================
 ÉTAPE 4.2 §7 type ce champ `Optional[GpuArchitectureFamily]`, une classe
-définie dans `hardware/profile.py` (§5). Ce fichier n'existe pas encore et
-ÉTAPE 5.2 §32 interdit explicitement de le créer prématurément
-(« Ne pas créer hardware/profile.py ... simplement pour résoudre le
-problème DeploymentPlan »). Même principe appliqué ici : le champ reste
-`Any` (comme les 4 placeholders de `core/deployment_plan.py`, cf.
-ARCHITECTURE_DECISION_5.1A.md) jusqu'à ce que `hardware/profile.py` soit
-réellement implémenté (ÉTAPE 5.3+). Ce n'est PAS une nouvelle décision
-architecturale : c'est une application directe du principe déjà tranché en
-5.1A (« core »/schémas peuvent référencer des schémas d'un domaine dès que
-ce domaine existe ; pas avant).
+définie dans `hardware/profile.py` (§5). Ce fichier a été implémenté à
+l'ÉTAPE 5.3 (schéma pur, sans dépendance vers un moteur) : le champ est donc
+retypé de `Any` vers `GpuArchitectureFamily`, en n'important QUE le schéma
+`qwen38_installer.hardware.profile.GpuArchitectureFamily` — jamais
+`hardware.detector` ni `hardware.probes` (ÉTAPE 5.3 §23), conformément au
+principe tranché par `ARCHITECTURE_DECISION_5.1A.md` (schémas de données
+purs autorisés, moteurs métier toujours interdits).
 
-Dépendances : uniquement `core.types` (`SchemaVersioned`, `Confidence`) —
-aucun autre sous-package métier (ÉTAPE 5.2 §21).
+Dépendances : `core.types` (`SchemaVersioned`, `Confidence`) et
+`hardware.profile` (schéma pur uniquement) — aucun autre sous-package
+métier (ÉTAPE 5.2 §21, étendu par ÉTAPE 5.3 §23/§24).
 """
 
 from __future__ import annotations
 
 from enum import Enum
-from typing import Any
 
 from pydantic import BaseModel, Field
 
 from qwen38_installer.core.types import Confidence, SchemaVersioned
+from qwen38_installer.hardware.profile import GpuArchitectureFamily
 
 
 class QualityTier(str, Enum):
@@ -69,13 +67,12 @@ class QuantizationDescriptor(SchemaVersioned):
     )
     size: SizeInfo
     backend_compatible: list[str]
-    gpu_architecture_required: Any = Field(
+    gpu_architecture_required: GpuArchitectureFamily | None = Field(
         default=None,
         description=(
-            "PLACEHOLDER — sera GpuArchitectureFamily (hardware/profile.py) "
-            "dès que ce module existera (ÉTAPE 5.3+). Non retypé en ÉTAPE 5.2 "
-            "(même principe que les 4 Any de core/deployment_plan.py, voir "
-            "ARCHITECTURE_DECISION_5.1A.md)."
+            "Famille architecturale GPU requise (hardware/profile.py, ÉTAPE 4.2 §7). "
+            "None = aucune contrainte d'architecture déclarée (pas 'toute architecture "
+            "acceptée' de façon implicite — absence d'information, ÉTAPE 5.3 §8)."
         ),
     )
     quality_tier: QualityTier

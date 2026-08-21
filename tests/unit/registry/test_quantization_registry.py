@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from qwen38_installer.core.errors import RegistryError
+from qwen38_installer.hardware.profile import GpuArchitectureFamily
 from qwen38_installer.registry.quantizations import (
     QualityTier,
     QuantizationDescriptor,
@@ -27,14 +28,32 @@ def test_get_quantization_returns_typed_descriptor(quantizations_dir: Path) -> N
     assert quant.known_issues == []  # défaut explicite (liste vide), pas None
 
 
-def test_gpu_architecture_required_is_placeholder_none_by_default(
+def test_gpu_architecture_required_defaults_to_none_when_absent_from_yaml(
     quantizations_dir: Path,
 ) -> None:
-    """Champ PLACEHOLDER (Any) tant que hardware/profile.py n'existe pas
-    (voir ARCHITECTURE_DECISION_5.1A.md) — non retypé en ÉTAPE 5.2 (§32)."""
+    """Absence d'information ≠ valeur arbitraire (ÉTAPE 5.3 §8) : le champ
+    reste `None` quand la donnée YAML source ne le déclare pas, retypé
+    `GpuArchitectureFamily | None` depuis l'ÉTAPE 5.3 (hardware/profile.py)."""
     registry = QuantizationRegistry.load(quantizations_dir)
     quant = registry.get_quantization("EXAMPLE_Q4")
     assert quant.gpu_architecture_required is None
+
+
+def test_gpu_architecture_required_accepts_real_enum_value() -> None:
+    """Vérifie le retypage réel (ÉTAPE 5.3 §23) : le champ accepte une vraie
+    valeur `GpuArchitectureFamily`, plus seulement `Any`."""
+    descriptor = QuantizationDescriptor(
+        schema_version="1.0.0",
+        id="EXAMPLE_Q4_AMPERE",
+        format="gguf",
+        source_repository="example/repo",
+        source_revision="abcdef1",
+        size={"value_bytes": 1_000_000, "confidence": "ESTIMATED"},
+        backend_compatible=["example-runtime"],
+        gpu_architecture_required=GpuArchitectureFamily.AMPERE,
+        quality_tier=QualityTier.GOOD,
+    )
+    assert descriptor.gpu_architecture_required == GpuArchitectureFamily.AMPERE
 
 
 def test_get_quantization_unknown_id_raises_registry_error(quantizations_dir: Path) -> None:

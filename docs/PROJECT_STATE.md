@@ -1,6 +1,6 @@
 # PROJECT_STATE — état persistant du projet
 
-*Dernière mise à jour : ÉTAPE 5.2 (16 août 2026)*
+*Dernière mise à jour : ÉTAPE 5.3 (20 août 2026)*
 
 > Ce fichier est un résumé COURT et maintenable. Il ne remplace pas les documents
 > de référence (ÉTAPE 2 à 4.3) ni les HANDOFFs détaillés dans `docs/handoffs/`.
@@ -8,15 +8,15 @@
 ## Où nous en sommes
 
 Socle `core/` (ÉTAPE 5.1, tension architecturale résolue en 5.1A) +
-`registry/` (ÉTAPE 5.2, infrastructure Registry déclarative complète)
-implémentés. **Aucun moteur métier** (`hardware/detector.py`,
-`compatibility/engine.py`, `memory/engine.py`, `decision/`, `fallback/`,
+`registry/` (ÉTAPE 5.2, infrastructure Registry déclarative complète) +
+`hardware/` (ÉTAPE 5.3, premier MOTEUR métier implémenté : schémas, probes,
+detector) sont en place. **Aucun autre moteur métier**
+(`compatibility/engine.py`, `memory/engine.py`, `decision/`, `fallback/`,
 `download/`, `runtime_manager/`, etc.) **n'est implémenté.** Prochaine
-étape : **5.3 — Hardware Detection**.
+étape : **5.4 — Compatibility Engine**.
 
 Depuis ÉTAPE 5.2, le sandbox a accès réseau : `pytest`/`ruff`/`mypy`
-s'exécutent réellement (voir « Tests » ci-dessous) — ce n'était pas le cas
-en 5.0/5.1.
+s'exécutent réellement (voir « Tests » ci-dessous).
 
 ## Étapes validées
 
@@ -32,7 +32,8 @@ en 5.0/5.1.
 | 5.1 | Core Types + Schemas | ✅ Réalisée, réserves levées en 5.2 (validation réelle) — `docs/handoffs/HANDOFF_5.1.md` |
 | 5.1A | Décision architecturale — placement de `DeploymentPlan` | ✅ **OPTION C retenue** — `docs/handoffs/ARCHITECTURE_DECISION_5.1A.md` |
 | 5.2 | Registry | ✅ Réalisée — `docs/handoffs/HANDOFF_5.2.md` |
-| 5.3 | Hardware Detection | ⬜ Non démarrée |
+| 5.3 | Hardware Detection | ✅ Réalisée — `docs/handoffs/HANDOFF_5.3.md` |
+| 5.4 | Compatibility Engine | ⬜ Non démarrée |
 
 ## Contrats figés (ÉTAPE 4.2 + 4.3, ne pas rouvrir sans justification)
 
@@ -77,6 +78,13 @@ en 5.0/5.1.
   **implémentés et validés réellement (ÉTAPE 5.2)**, aucune donnée de
   production instanciée (Qwen3.8-27B, llama.cpp/vllm/sglang) — Registry
   générique uniquement.
+- `hardware/profile.py::GpuRaw`, `HardwareRaw`, `StorageMount`,
+  `GpuArchitectureFamily`, `VramSafetyClass`, `HardwareInterpreted`,
+  `HardwareProfile` (ÉTAPE 4.2 §5) — **implémentés et validés réellement
+  (ÉTAPE 5.3)**, schéma pur (aucune dépendance interne au projet).
+  `hardware/probes.py` (collecte `nvidia-smi`/`/proc`) et
+  `hardware/detector.py::HardwareDetector` (orchestration) — moteur complet,
+  100 % testable offline (probes mockées/injectées).
 
 ## Décision architecturale 5.1A — RÉSOLUE
 
@@ -91,19 +99,35 @@ fichier), avec clarification explicite de la règle d'indépendance de
 > `*/manager.py`).
 
 Cette règle s'applique désormais identiquement à `registry/` (ÉTAPE 5.2
-§21/§22) : `registry/` peut dépendre de `core.types`/`core.errors`, jamais
-d'un moteur métier. Vérifié par un test golden dédié
-(`tests/golden/test_registry_non_responsibility.py`).
+§21/§22) : `registry/` peut dépendre de `core.types`/`core.errors`/schémas
+métier purs, jamais d'un moteur métier. Vérifié par des tests golden dédiés
+(`tests/golden/test_registry_non_responsibility.py`,
+`tests/golden/test_hardware_non_responsibility.py`).
 
-## Extension du principe 5.1A en ÉTAPE 5.2 — `QuantizationDescriptor`
+## Premier retypage réel — ÉTAPE 5.3 — `hardware_snapshot` et `gpu_architecture_required`
 
-`QuantizationDescriptor.gpu_architecture_required` (ÉTAPE 4.2 §7) est typé
-`GpuArchitectureFamily`, une classe de `hardware/profile.py` (§5) — fichier
-qui n'existe pas encore et que ÉTAPE 5.2 §32 interdit explicitement de créer
-prématurément. Traité par le **même principe** que les 4 `Any` de
-`DeploymentPlan` (placeholder documenté, pas de nouvelle décision
-architecturale nécessaire) : le champ reste `Any` jusqu'à l'implémentation
-réelle de `hardware/profile.py` (ÉTAPE 5.3+). Voir HANDOFF_5.2.md.
+`hardware/profile.py` a été implémenté à l'ÉTAPE 5.3 (schéma pur, sans
+dépendance interne au projet). Conformément au plan de migration
+d'ARCHITECTURE_DECISION_5.1A.md §13 :
+
+- `DeploymentPlan.hardware_snapshot` : `Any` → `HardwareProfile`, en
+  important exclusivement `qwen38_installer.hardware.profile`.
+- `QuantizationDescriptor.gpu_architecture_required` : `Any` →
+  `GpuArchitectureFamily | None`, même principe.
+
+Les tests golden de dépendance (`test_core_dependency_isolation.py`,
+`test_registry_non_responsibility.py`) ont été réécrits (pas simplement
+assouplis) pour distinguer explicitement, via une liste blanche
+(`ALLOWED_BUSINESS_SCHEMA_MODULES = {"hardware.profile"}`), les SCHÉMAS
+autorisés des MOTEURS toujours interdits (`hardware.detector`,
+`hardware.probes`) — les deux sens sont vérifiés : `core`/`registry`
+peuvent importer `hardware.profile`, mais `hardware.profile` n'importe rien
+en retour (pas de cycle, vérifié par
+`tests/golden/test_hardware_non_responsibility.py`).
+
+Les 3 autres champs PLACEHOLDER (`memory_estimate`, `backend_verdict`,
+`explanation`) restent `Any` — retypage prévu à 5.4 (`CompatibilityVerdict`),
+5.5 (`MemoryEstimate`), 5.12 (`ExplanationTrace`).
 
 ## TBD légitimes (ne jamais combler par une valeur inventée)
 
@@ -118,15 +142,30 @@ réelle de `hardware/profile.py` (ÉTAPE 5.3+). Voir HANDOFF_5.2.md.
 - Version/commit SGLang minimale.
 - ADR-001 à ADR-006 : contenu non recopié dans `docs/adr/` (document ÉTAPE 3
   non fourni comme référence à 5.0/5.1/5.2 — voir `docs/adr/README.md`).
-- Type définitif des 4 champs PLACEHOLDER de `DeploymentPlan`/`PlanDecision`
-  (`hardware_snapshot`, `memory_estimate`, `explanation`, `backend_verdict`)
-  — retypage prévu au fur et à mesure de l'implémentation de `hardware/`,
-  `memory/`, `compatibility/`, `diagnostics/` (voir plan de migration,
-  ARCHITECTURE_DECISION_5.1A.md §13). **Non touchés en ÉTAPE 5.2** (§33 du
-  brief).
-- Type définitif de `QuantizationDescriptor.gpu_architecture_required`
-  (PLACEHOLDER `Any`, voir section dédiée ci-dessus) — retypage prévu à
-  l'implémentation de `hardware/profile.py` (5.3+).
+- Type définitif des 3 champs PLACEHOLDER restants de
+  `DeploymentPlan`/`PlanDecision` (`memory_estimate`, `explanation`,
+  `backend_verdict`) — retypage prévu au fur et à mesure de l'implémentation
+  de `memory/` (5.5), `compatibility/` (5.4), `diagnostics/` (5.12) — voir
+  plan de migration, ARCHITECTURE_DECISION_5.1A.md §13.
+  **`hardware_snapshot` retypé en ÉTAPE 5.3** (voir section dédiée
+  ci-dessus).
+- **`QuantizationDescriptor.gpu_architecture_required` retypé en ÉTAPE 5.3**
+  (`GpuArchitectureFamily | None`, voir section dédiée ci-dessus).
+- `cuda_runtime_version` et `nvlink_present` de `GpuRaw` restent
+  systématiquement `None` en sortie de `hardware/probes.py` : la version
+  CUDA runtime nécessite un parsing distinct de l'en-tête `nvidia-smi -q`
+  (non fait en 5.3), et la présence NVLink nécessite `nvidia-smi nvlink -s`
+  (non implémenté en 5.3) — TBD explicite, pas une valeur devinée.
+- Table de correspondance modèle GPU → `GpuArchitectureFamily`
+  (`hardware/detector.py::_GPU_MODEL_ARCHITECTURE_HINTS`) — volontairement
+  limitée aux modèles RunPod les plus courants (Ampere/Ada/Hopper/Blackwell),
+  PAS exhaustive ; tout modèle absent de la table retourne `UNKNOWN` (jamais
+  une famille devinée). À étendre au fur et à mesure des retours réels.
+- Seuils `VramSafetyClass` (`_VRAM_SAFETY_TIGHT_MAX_MIB`/
+  `_VRAM_SAFETY_STANDARD_MAX_MIB`, `hardware/detector.py`) — repère
+  qualitatif TBD grossier, PAS une formule de marge (appartient à Memory
+  Engine, 5.5). Champ purement informatif, non utilisé par le Decision
+  Engine (ÉTAPE 4.2 §5).
 - `DeploymentPlan` est-il `frozen` (Pydantic) ? Le contrat ÉTAPE 4.2 §12 ne
   le précise pas explicitement — non tranché.
 - Les méthodes opérationnelles de `DeploymentPlan` (`from_candidate`,
@@ -148,16 +187,16 @@ réelle de `hardware/profile.py` (ÉTAPE 5.3+). Voir HANDOFF_5.2.md.
 disponible dans le sandbox — ce n'était pas le cas en 5.0/5.1, voir
 HANDOFF_5.1.md § Tests non exécutables).
 
-- `pytest` : **128/128 tests passent** (87 hérités de 5.0/5.1 sans
-  régression + 41 nouveaux en 5.2 : loader générique, 3 registries,
-  hardware_defaults, RegistryError, 2 tests golden dédiés).
-- `ruff check .` : 0 erreur (35 erreurs pré-existantes de 5.0/5.1, jamais
-  détectées faute d'exécution réelle, corrigées en ÉTAPE 5.2 dans un commit
-  dédié — voir HANDOFF_5.2.md § Validation réelle). `UP042` (`str, Enum` →
-  `StrEnum`) ignoré intentionnellement et documenté dans `pyproject.toml`
-  (le contrat ÉTAPE 4.2 §4 fixe littéralement `class X(str, Enum)`).
+- `pytest` : **208/208 tests passent** (128 hérités de 5.0/5.1/5.2 sans
+  régression + 29 unitaires `hardware/profile.py` + 27 unitaires
+  `hardware/probes.py` + 15 unitaires `hardware/detector.py` + 4
+  d'intégration bout-en-bout + 5 golden `test_hardware_non_responsibility.py`,
+  golden de dépendance `core`/`registry` réécrits pour ÉTAPE 5.3).
+- `ruff check .` : 0 erreur. `UP042` (`str, Enum` → `StrEnum`) ignoré
+  intentionnellement et documenté dans `pyproject.toml` (le contrat ÉTAPE
+  4.2 §4 fixe littéralement `class X(str, Enum)`).
 - `ruff format --check .` : 0 écart.
-- `mypy` : 0 erreur sur 40 fichiers source.
+- `mypy` : 0 erreur sur 43 fichiers source.
 
 ## Décisions prises à l'ÉTAPE 5.1 (tooling, non architecturales)
 
@@ -184,21 +223,55 @@ HANDOFF_5.1.md § Tests non exécutables).
   parser) — noté comme volontairement non implémenté.
 - Aucune donnée de production instanciée dans les registries (§10/§23).
 
+## Décisions prises à l'ÉTAPE 5.3
+
+- `hardware/profile.py` n'introduit ni `Confidence`, ni `EvidenceLevel`, ni
+  `ValueWithConfidence[T]` — ÉTAPE 4.2 §5 n'en fait usage pour aucun des 7
+  types du contrat ; l'absence d'observation est représentée uniquement par
+  `Optional[T] = None` (ex. `cuda_runtime_version`), jamais par ces wrappers
+  (§6 : ne pas ajouter de champ métier non prévu).
+  Voir `test_contract_does_not_introduce_confidence_or_evidence_wrapper`.
+  `HardwareDefaultsConfig` (registry/) reste le seul endroit à utiliser ces
+  types transversaux pour l'instant.
+- `nvidia-smi` absent (`NvidiaSmiStatus.NOT_FOUND`) est traité comme
+  « environnement sans GPU NVIDIA » (`gpus=[]`), PAS comme une erreur —
+  distinct de `COMMAND_FAILED`/`TIMEOUT`/`EMPTY_OUTPUT`/`MALFORMED_OUTPUT`,
+  qui lèvent tous `HardwareError(code="HARDWARE_GPU_DETECTION_FAILED")`.
+  Décision de tooling documentée dans `hardware/detector.py::HardwareDetector.detect`
+  (permet un pipeline CPU-only/diagnostic sans bloquer).
+- Reconnaissance de `GpuArchitectureFamily` par correspondance de
+  sous-chaîne sur `model_name` (chaîne brute `nvidia-smi`), table non
+  exhaustive, retour `UNKNOWN` en cas d'absence de correspondance ou de
+  GPU hétérogènes (familles différentes au sein d'un même profil) — jamais
+  une famille devinée.
+- `probe_storage` omet silencieusement un point de montage candidat absent
+  du système (ex. `/workspace` hors RunPod) — pas une erreur, cohérent avec
+  §19 (ne pas transformer 5.3 en outil général d'inventaire).
+- `cuda_runtime_version` et `nvlink_present` volontairement toujours `None`
+  en 5.3 (nécessitent des commandes/parsing distincts, non implémentés) —
+  voir TBD légitimes.
+- Golden tests de dépendance (`core`, `registry`) réécrits avec liste
+  blanche explicite `ALLOWED_BUSINESS_SCHEMA_MODULES` plutôt qu'une règle
+  générique, conformément à ARCHITECTURE_DECISION_5.1A.md §15 point 1
+  (risque de dérive identifié).
+
 ## Décisions NON prises
 
-- Forme finale de `HardwareProfile`/`MemoryEstimate`/`CompatibilityVerdict`/
-  `ExplanationTrace` — non anticipée, aucun stub métier créé.
+- Forme finale de `MemoryEstimate`/`CompatibilityVerdict`/`ExplanationTrace`
+  — non anticipée, aucun stub métier créé (`HardwareProfile` est
+  maintenant définitif, voir ci-dessus).
 - `DeploymentPlan` frozen ou non au niveau Pydantic — non tranché.
 - Provenance : pas de wrapper `Provenance` séparé introduit — ÉTAPE 4.2 ne
   le définit pas pour `ModelDescriptor`/`QuantizationDescriptor`/`RuntimeDescriptor`
   (seulement des champs `source`/`revision` par descripteur) ; rien inventé.
+- Table de correspondance modèle GPU → architecture non déclarée comme
+  exhaustive/définitive — volontairement laissée extensible (voir TBD).
 
 ## Prochain objectif
 
-ÉTAPE 5.3 — Hardware Detection (`hardware/probes.py`, `hardware/detector.py`,
-`hardware/profile.py`), en respectant le contrat ÉTAPE 4.2 §5. `hardware/profile.py`
-devra exposer `HardwareProfile`/`GpuArchitectureFamily` comme des schémas
-purs (pas de dépendance vers un moteur), pour permettre ensuite le retypage
-de `DeploymentPlan.hardware_snapshot` (core) et
-`QuantizationDescriptor.gpu_architecture_required` (registry) — voir
-ARCHITECTURE_DECISION_5.1A.md §13 et HANDOFF_5.2.md § Instructions pour 5.3.
+ÉTAPE 5.4 — Compatibility Engine (`compatibility/engine.py`,
+`compatibility/types.py`), en respectant le contrat ÉTAPE 4.2 §9 (3 passes,
+4 verdicts). Pourra consommer `RuntimeRegistry` (5.2, lecture seule) et
+`HardwareProfile`/`GpuArchitectureFamily` (5.3, schémas). Permettra ensuite
+le retypage de `PlanDecision.backend_verdict` (`Any` → `CompatibilityVerdict`)
+— voir ARCHITECTURE_DECISION_5.1A.md §13.
