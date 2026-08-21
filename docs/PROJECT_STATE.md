@@ -1,6 +1,6 @@
 # PROJECT_STATE — état persistant du projet
 
-*Dernière mise à jour : ÉTAPE 5.3 (20 août 2026)*
+*Dernière mise à jour : ÉTAPE 5.3A — clôture de 5.3 (21 août 2026)*
 
 > Ce fichier est un résumé COURT et maintenable. Il ne remplace pas les documents
 > de référence (ÉTAPE 2 à 4.3) ni les HANDOFFs détaillés dans `docs/handoffs/`.
@@ -12,8 +12,12 @@ Socle `core/` (ÉTAPE 5.1, tension architecturale résolue en 5.1A) +
 `hardware/` (ÉTAPE 5.3, premier MOTEUR métier implémenté : schémas, probes,
 detector) sont en place. **Aucun autre moteur métier**
 (`compatibility/engine.py`, `memory/engine.py`, `decision/`, `fallback/`,
-`download/`, `runtime_manager/`, etc.) **n'est implémenté.** Prochaine
-étape : **5.4 — Compatibility Engine**.
+`download/`, `runtime_manager/`, etc.) **n'est implémenté.**
+
+**ÉTAPE 5.3 auditée et officiellement clôturée avec réserves** (audit de
+clôture ÉTAPE 5.3A, 🟡 AUDIT PASSED WITH ISSUES, aucun P0/P1 —
+`docs/handoffs/AUDIT_5.3A.md`). Voir section dédiée « Clôture ÉTAPE 5.3A »
+ci-dessous. Prochaine étape : **5.4 — Compatibility Engine**.
 
 Depuis ÉTAPE 5.2, le sandbox a accès réseau : `pytest`/`ruff`/`mypy`
 s'exécutent réellement (voir « Tests » ci-dessous).
@@ -32,7 +36,7 @@ s'exécutent réellement (voir « Tests » ci-dessous).
 | 5.1 | Core Types + Schemas | ✅ Réalisée, réserves levées en 5.2 (validation réelle) — `docs/handoffs/HANDOFF_5.1.md` |
 | 5.1A | Décision architecturale — placement de `DeploymentPlan` | ✅ **OPTION C retenue** — `docs/handoffs/ARCHITECTURE_DECISION_5.1A.md` |
 | 5.2 | Registry | ✅ Réalisée — `docs/handoffs/HANDOFF_5.2.md` |
-| 5.3 | Hardware Detection | ✅ Réalisée — `docs/handoffs/HANDOFF_5.3.md` |
+| 5.3 | Hardware Detection | ✅ Réalisée — `docs/handoffs/HANDOFF_5.3.md` — 🟡 **Clôturée avec réserves** (audit `docs/handoffs/AUDIT_5.3A.md`) |
 | 5.4 | Compatibility Engine | ⬜ Non démarrée |
 
 ## Contrats figés (ÉTAPE 4.2 + 4.3, ne pas rouvrir sans justification)
@@ -254,6 +258,33 @@ HANDOFF_5.1.md § Tests non exécutables).
   blanche explicite `ALLOWED_BUSINESS_SCHEMA_MODULES` plutôt qu'une règle
   générique, conformément à ARCHITECTURE_DECISION_5.1A.md §15 point 1
   (risque de dérive identifié).
+
+## Clôture ÉTAPE 5.3A — audit de clôture Hardware Detection
+
+Audit de clôture réalisé (voir `docs/handoffs/AUDIT_5.3A.md`, rapport
+complet). **Verdict : 🟡 AUDIT PASSED WITH ISSUES — aucun P0, aucun P1
+démontrable contre un contrat explicite.** ÉTAPE 5.3 est donc considérée
+**officiellement clôturée avec réserves** (pas de blocage architectural,
+pas de correction de code effectuée dans le cadre de l'audit).
+
+Réserves documentées (non corrigées — correction éventuelle différée à une
+étape dédiée 5.3B si jugée utile) :
+
+- **AUDIT-5.3A-01 (P2)** — Les seuils `VramSafetyClass`
+  (`_VRAM_SAFETY_TIGHT_MAX_MIB`/`_VRAM_SAFETY_STANDARD_MAX_MIB`,
+  `hardware/detector.py`) ne sont définis par aucun document de référence
+  (4.2/4.3) et ne sont pas centralisés dans `registry/hardware_defaults.yaml`
+  comme les autres constantes TBD du projet. Champ purement informatif, non
+  utilisé par le Decision Engine — impact fonctionnel nul à ce stade.
+- **AUDIT-5.3A-02 (P3)** — `nvidia-smi` absent (`NOT_FOUND`) et « GPU
+  physiquement absent » convergent vers la même sortie observable
+  (`gpus=[]`), sans champ de schéma pour les distinguer (le contrat 4.2/4.3
+  n'exige pas cette distinction). Limite connue plutôt qu'un défaut,
+  documentée pour un futur module Diagnostics.
+- Limite de l'audit lui-même : `pytest`/`ruff`/`mypy` n'ont pas pu être
+  réexécutés dans l'environnement d'audit (pas d'accès réseau) — l'audit
+  s'appuie sur une revue statique complète, recoupée avec les résultats
+  déclarés (non revérifiés indépendamment) par `HANDOFF_5.3.md` §15/§16.
 
 ## Décisions NON prises
 
