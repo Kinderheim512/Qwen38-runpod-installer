@@ -29,7 +29,9 @@ def _minimal_reason() -> CompatibilityReason:
     return CompatibilityReason(pass_name="version_min", detail="0.27.1 >= 0.27.1")
 
 
-def _minimal_result(verdict: CompatibilityVerdict = CompatibilityVerdict.SUPPORTED) -> CompatibilityResult:
+def _minimal_result(
+    verdict: CompatibilityVerdict = CompatibilityVerdict.SUPPORTED,
+) -> CompatibilityResult:
     return CompatibilityResult(
         verdict=verdict,
         reasons=[_minimal_reason()],
@@ -65,7 +67,9 @@ def test_compatibility_verdict_has_no_insufficient_evidence_value() -> None:
 
 
 def test_compatibility_reason_valid_construction() -> None:
-    reason = CompatibilityReason(pass_name="broken_range", detail="commit dans une plage cassée connue")
+    reason = CompatibilityReason(
+        pass_name="broken_range", detail="commit dans une plage cassée connue"
+    )
     assert reason.pass_name == "broken_range"
     assert reason.detail == "commit dans une plage cassée connue"
 

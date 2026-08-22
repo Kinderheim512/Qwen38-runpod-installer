@@ -108,7 +108,9 @@ def test_compatibility_package_never_imports_forbidden_business_packages() -> No
     assert not violations, f"Import(s) interdit(s) détecté(s) dans compatibility/ : {violations}"
 
 
-def test_compatibility_package_never_imports_hardware_engines_even_if_hardware_allowed_later() -> None:
+def test_compatibility_package_never_imports_hardware_engines_even_if_hardware_allowed_later() -> (
+    None
+):
     """Garde-fou dédié et explicite (ÉTAPE 5.4.0 §13/§21) : même si un futur
     retypage autorisait `hardware.profile` (schéma pur) pour
     `compatibility/`, `hardware.detector`/`hardware.probes` (le moteur de
@@ -125,7 +127,11 @@ def test_compatibility_package_never_imports_hardware_engines_even_if_hardware_a
                 dotted_imports.add(node.module)
             elif isinstance(node, ast.Import):
                 dotted_imports.update(alias.name for alias in node.names)
-        hit = {m for m in forbidden_engine_modules if any(d.startswith(f"qwen38_installer.{m}") for d in dotted_imports)}
+        hit = {
+            m
+            for m in forbidden_engine_modules
+            if any(d.startswith(f"qwen38_installer.{m}") for d in dotted_imports)
+        }
         if hit:
             violations[py_file.name] = hit
     assert not violations, f"Import(s) de moteur hardware interdit(s) : {violations}"
@@ -139,7 +145,13 @@ def test_compatibility_public_api_has_no_decision_or_download_functions() -> Non
     devenir Decision Engine (ÉTAPE 5.4.0 §12/§18)."""
     import qwen38_installer.compatibility as compatibility_pkg
 
-    forbidden_name_fragments = ("decide", "download", "install", "compute_memory", "estimate_memory")
+    forbidden_name_fragments = (
+        "decide",
+        "download",
+        "install",
+        "compute_memory",
+        "estimate_memory",
+    )
     for name in compatibility_pkg.__all__:
         lowered = name.lower()
         for fragment in forbidden_name_fragments:
