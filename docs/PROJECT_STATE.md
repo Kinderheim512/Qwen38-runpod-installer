@@ -1,6 +1,6 @@
 # PROJECT_STATE — état persistant du projet
 
-*Dernière mise à jour : ÉTAPE 5.3A — clôture de 5.3 (21 août 2026)*
+*Dernière mise à jour : ÉTAPE 5.4.4 — clôture de 5.4 (22 août 2026)*
 
 > Ce fichier est un résumé COURT et maintenable. Il ne remplace pas les documents
 > de référence (ÉTAPE 2 à 4.3) ni les HANDOFFs détaillés dans `docs/handoffs/`.
@@ -10,14 +10,21 @@
 Socle `core/` (ÉTAPE 5.1, tension architecturale résolue en 5.1A) +
 `registry/` (ÉTAPE 5.2, infrastructure Registry déclarative complète) +
 `hardware/` (ÉTAPE 5.3, premier MOTEUR métier implémenté : schémas, probes,
-detector) sont en place. **Aucun autre moteur métier**
-(`compatibility/engine.py`, `memory/engine.py`, `decision/`, `fallback/`,
-`download/`, `runtime_manager/`, etc.) **n'est implémenté.**
+detector) + `compatibility/` (ÉTAPE 5.4, deuxième MOTEUR métier implémenté :
+schémas + `CompatibilityEngine`) sont en place. **Aucun autre moteur métier**
+(`memory/engine.py`, `decision/`, `fallback/`, `download/`,
+`runtime_manager/`, etc.) **n'est implémenté.**
 
 **ÉTAPE 5.3 auditée et officiellement clôturée avec réserves** (audit de
 clôture ÉTAPE 5.3A, 🟡 AUDIT PASSED WITH ISSUES, aucun P0/P1 —
 `docs/handoffs/AUDIT_5.3A.md`). Voir section dédiée « Clôture ÉTAPE 5.3A »
-ci-dessous. Prochaine étape : **5.4 — Compatibility Engine**.
+ci-dessous.
+
+**ÉTAPE 5.4 (Compatibility Engine) terminée et clôturée** — 5.4.1 (schémas),
+5.4.2B (moteur), 5.4.3B (retypage `PlanDecision.backend_verdict`), 5.4.4
+(clôture documentaire, ce document). Voir section dédiée « Clôture ÉTAPE 5.4 »
+ci-dessous et `docs/handoffs/HANDOFF_5.4.md` (synthèse complète). Prochaine
+étape : **5.5 — Memory Engine**.
 
 Depuis ÉTAPE 5.2, le sandbox a accès réseau : `pytest`/`ruff`/`mypy`
 s'exécutent réellement (voir « Tests » ci-dessous).
@@ -37,7 +44,7 @@ s'exécutent réellement (voir « Tests » ci-dessous).
 | 5.1A | Décision architecturale — placement de `DeploymentPlan` | ✅ **OPTION C retenue** — `docs/handoffs/ARCHITECTURE_DECISION_5.1A.md` |
 | 5.2 | Registry | ✅ Réalisée — `docs/handoffs/HANDOFF_5.2.md` |
 | 5.3 | Hardware Detection | ✅ Réalisée — `docs/handoffs/HANDOFF_5.3.md` — 🟡 **Clôturée avec réserves** (audit `docs/handoffs/AUDIT_5.3A.md`) |
-| 5.4 | Compatibility Engine | ⬜ Non démarrée |
+| 5.4 | Compatibility Engine (5.4.1 schémas + 5.4.2B moteur + 5.4.3B retypage + 5.4.4 clôture) | ✅ **Réalisée et clôturée** — `docs/handoffs/HANDOFF_5.4.md` |
 
 ## Contrats figés (ÉTAPE 4.2 + 4.3, ne pas rouvrir sans justification)
 
@@ -129,9 +136,17 @@ peuvent importer `hardware.profile`, mais `hardware.profile` n'importe rien
 en retour (pas de cycle, vérifié par
 `tests/golden/test_hardware_non_responsibility.py`).
 
-Les 3 autres champs PLACEHOLDER (`memory_estimate`, `backend_verdict`,
-`explanation`) restent `Any` — retypage prévu à 5.4 (`CompatibilityVerdict`),
-5.5 (`MemoryEstimate`), 5.12 (`ExplanationTrace`).
+Deuxième retypage réel — ÉTAPE 5.4.3B — `PlanDecision.backend_verdict` :
+`Any` → `CompatibilityVerdict`, en important exclusivement
+`qwen38_installer.compatibility.types` (schéma pur), jamais
+`compatibility.engine` (moteur) — même principe que ci-dessus. Décision
+documentée dans `docs/handoffs/DECISIONS_5.4.2A.md` §14 (Décision 10) et
+appliquée par `docs/handoffs/HANDOFF_5.4.3B.md`. La liste blanche
+`ALLOWED_BUSINESS_SCHEMA_MODULES` (`tests/golden/test_core_dependency_isolation.py`)
+inclut désormais `compatibility.types`, symétriquement à `hardware.profile`.
+
+Les 2 autres champs PLACEHOLDER (`memory_estimate`, `explanation`) restent
+`Any` — retypage prévu à 5.5 (`MemoryEstimate`), 5.12 (`ExplanationTrace`).
 
 ## TBD légitimes (ne jamais combler par une valeur inventée)
 
@@ -202,6 +217,15 @@ HANDOFF_5.1.md § Tests non exécutables).
 - `ruff format --check .` : 0 écart.
 - `mypy` : 0 erreur sur 43 fichiers source.
 
+**Mise à jour ÉTAPE 5.4 (validation réelle exécutée sur machine Windows,
+pas dans le sandbox d'audit)** : `pytest -q` → **292 passed** (couvre
+`compatibility/types.py` 5.4.1, `compatibility/engine.py` 5.4.2B, et les
+tests `deployment_plan`/golden mis à jour en 5.4.3B). `ruff check .` :
+clean. `mypy` : clean. `ruff format --check .` : ne signale plus que 3
+documents Markdown historiques non reformatés (`docs/handoffs/AUDIT_5.3A.md`,
+`docs/handoffs/HANDOFF_5.4.1.md`, `docs/handoffs/PREP_5.4.md`) — pas de
+code source concerné. Détail complet : `docs/handoffs/HANDOFF_5.4.md`.
+
 ## Décisions prises à l'ÉTAPE 5.1 (tooling, non architecturales)
 
 - `EventBus` : ordre des abonnés = ordre d'abonnement ; erreurs des abonnés
@@ -259,6 +283,40 @@ HANDOFF_5.1.md § Tests non exécutables).
   générique, conformément à ARCHITECTURE_DECISION_5.1A.md §15 point 1
   (risque de dérive identifié).
 
+## Décisions prises à l'ÉTAPE 5.4
+
+- Périmètre de `CompatibilityEngine.check()` confirmé strictement borné à
+  runtime/version-commit/features requises — ne prend ni `HardwareProfile`
+  ni `QuantizationDescriptor` en entrée (PREP-5.4-01, confirmé par la
+  signature réelle du code, pas seulement par le contrat).
+- `PlanDecision.backend_verdict` retypé `CompatibilityVerdict` (l'enum
+  seul), pas `CompatibilityResult` complet — la trace complète
+  (`reasons`/`evidence`/`checked_at`) relève d'`ExplanationTrace` (5.12),
+  pas de ce champ (PREP-5.4-02, Décision 10).
+- Mapping `ModelDescriptor.capabilities` → `required_features` : **non
+  effectué par `CompatibilityEngine`** — reste la responsabilité de
+  l'appelant (Decision Engine, 5.6). `required_features` est un paramètre
+  d'entrée pris tel quel (PREP-5.4-03, Décision 6).
+- `cuda_requirements` (`RuntimeDescriptor`) non déréférencé par
+  `CompatibilityEngine` — non exploité par un pseudo-code explicite du
+  contrat, non inventé (PREP-5.4-04).
+- `CompatibilityError` réservée aux violations de contrat d'appel
+  (`required_features` invalide, entrée requise vide) — jamais utilisée
+  pour une incompatibilité normale (`UNSUPPORTED`) ni une indétermination
+  (`UNKNOWN`), qui restent des `CompatibilityResult` normaux, pas des
+  exceptions (PREP-5.4-05, Décision 8).
+- Détail complet des 12 décisions d'architecture du moteur (comparaison
+  version/commit, `known_broken_ranges`, agrégation multi-raisons/
+  multi-évidence, `EvidenceLevel` par verdict, etc.) :
+  `docs/handoffs/DECISIONS_5.4.2A.md`. Non résumé ici pour éviter la
+  duplication — ce fichier reste un résumé court.
+- `compatibility/__init__.py` **n'expose toujours pas**
+  `CompatibilityEngine` dans son `__all__` (reste limité aux 4 types de
+  5.4.1) — écart entre la docstring du module (qui annonçait cet export
+  pour 5.4.2) et le code livré, tranché comme **reporté** plutôt que
+  corrigé dans le périmètre resserré de 5.4.3B/5.4.4 (voir
+  `docs/handoffs/HANDOFF_5.4.md`).
+
 ## Clôture ÉTAPE 5.3A — audit de clôture Hardware Detection
 
 Audit de clôture réalisé (voir `docs/handoffs/AUDIT_5.3A.md`, rapport
@@ -286,11 +344,32 @@ Réserves documentées (non corrigées — correction éventuelle différée à 
   s'appuie sur une revue statique complète, recoupée avec les résultats
   déclarés (non revérifiés indépendamment) par `HANDOFF_5.3.md` §15/§16.
 
+## Clôture ÉTAPE 5.4 — Compatibility Engine
+
+Sous-étapes réalisées : 5.4.1 (`compatibility/types.py`, commit `71d80eb`),
+5.4.2A (design/décisions, non codé), 5.4.2B (`compatibility/engine.py`,
+commit `edfe001`), 5.4.3A (design, non codé), 5.4.3B (retypage
+`PlanDecision.backend_verdict`, commit `a3d4101`), 5.4.4 (clôture
+documentaire, ce document + `docs/handoffs/HANDOFF_5.4.md`).
+
+Validations réellement exécutées (machine Windows, cf. « Tests »
+ci-dessus) : `pytest` 292 passed, `ruff check .` clean, `mypy` clean,
+`ruff format --check .` signalant uniquement 3 documents historiques non
+formatés (aucun code source).
+
+Réserves documentées, non bloquantes (détail : `docs/handoffs/HANDOFF_5.4.md`) :
+- `compatibility/__init__.py` n'expose pas `CompatibilityEngine` (reporté).
+- Comportement de coercition Pydantic string → enum sur `backend_verdict`
+  non vérifié par un test dédié (aucune régression connue, simple absence
+  de couverture explicite).
+- Registries (`registry/*/data/`) toujours sans données de production —
+  sans rapport avec 5.4, à traiter en 5.5+.
+
 ## Décisions NON prises
 
-- Forme finale de `MemoryEstimate`/`CompatibilityVerdict`/`ExplanationTrace`
-  — non anticipée, aucun stub métier créé (`HardwareProfile` est
-  maintenant définitif, voir ci-dessus).
+- Forme finale de `MemoryEstimate`/`ExplanationTrace` — non anticipée, aucun
+  stub métier créé (`HardwareProfile` et `CompatibilityVerdict` sont
+  maintenant définitifs, voir ci-dessus).
 - `DeploymentPlan` frozen ou non au niveau Pydantic — non tranché.
 - Provenance : pas de wrapper `Provenance` séparé introduit — ÉTAPE 4.2 ne
   le définit pas pour `ModelDescriptor`/`QuantizationDescriptor`/`RuntimeDescriptor`
@@ -300,9 +379,15 @@ Réserves documentées (non corrigées — correction éventuelle différée à 
 
 ## Prochain objectif
 
-ÉTAPE 5.4 — Compatibility Engine (`compatibility/engine.py`,
-`compatibility/types.py`), en respectant le contrat ÉTAPE 4.2 §9 (3 passes,
-4 verdicts). Pourra consommer `RuntimeRegistry` (5.2, lecture seule) et
-`HardwareProfile`/`GpuArchitectureFamily` (5.3, schémas). Permettra ensuite
-le retypage de `PlanDecision.backend_verdict` (`Any` → `CompatibilityVerdict`)
-— voir ARCHITECTURE_DECISION_5.1A.md §13.
+ÉTAPE 5.5 — Memory Engine (`memory/engine.py`, `memory/types.py`), en
+respectant le contrat ÉTAPE 4.2 §10 (`MemoryEstimate`,
+`UnknownComponentPolicy`). Pourra consommer `HardwareProfile` (5.3),
+`QuantizationDescriptor` (5.2) et `ModelDescriptor` (5.2, schémas). Permettra
+ensuite le retypage de `DeploymentPlan.memory_estimate` (`Any` →
+`MemoryEstimate`) — voir ARCHITECTURE_DECISION_5.1A.md §13.
+
+Rappel explicite (pour ne pas répéter la confusion déjà signalée pour
+Compatibility Engine) : Memory Engine ne prend pas `CompatibilityResult`/
+`CompatibilityVerdict` en entrée directe — les deux moteurs sont appelés en
+séquence par le futur Decision Engine (5.6), pas chaînés entre eux
+(`docs/handoffs/PREP_5.4.md` §13, confirmé par le pseudo-code ÉTAPE 4.2 §11).
