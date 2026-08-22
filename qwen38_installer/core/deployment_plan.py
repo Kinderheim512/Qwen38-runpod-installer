@@ -21,11 +21,21 @@ modules bloquants à être implémenté : `hardware_snapshot` passe de `Any` à
 `HardwareProfile`, en important exclusivement
 `qwen38_installer.hardware.profile` (schéma pur) — jamais
 `hardware.detector` ni `hardware.probes` (moteur, toujours interdit depuis
-`core/`). Les trois autres champs PLACEHOLDER (`memory_estimate`,
-`backend_verdict`, `explanation`) restent `Any` jusqu'à l'implémentation de
-leurs modules respectifs (5.4 Compatibility, 5.5 Memory, 5.12 Diagnostics) —
-voir ARCHITECTURE_DECISION_5.1A.md §13 (plan de migration) pour l'ordre
-prévu.
+`core/`).
+
+Deuxième retypage réalisé à l'ÉTAPE 5.4.3 (Décision 10,
+`docs/handoffs/DECISIONS_5.4.2A.md` §14) : `PlanDecision.backend_verdict`
+passe de `Any` à `CompatibilityVerdict`, en important exclusivement
+`qwen38_installer.compatibility.types` (schéma pur) — jamais
+`compatibility.engine` (moteur, toujours interdit depuis `core/`).
+`DeploymentPlan`/`PlanDecision` ne construisent ni n'appellent
+`CompatibilityEngine` : ce champ reçoit une valeur déjà calculée par
+l'appelant (futur Decision Engine, ÉTAPE 5.6, hors périmètre ici).
+
+Les deux autres champs PLACEHOLDER (`memory_estimate`, `explanation`)
+restent `Any` jusqu'à l'implémentation de leurs modules respectifs (5.5
+Memory, 5.12 Diagnostics) — voir ARCHITECTURE_DECISION_5.1A.md §13 (plan
+de migration) pour l'ordre prévu.
 
 Conséquence inchangée : les méthodes opérationnelles de `DeploymentPlan`
 définies par ÉTAPE 4.2 §12 (`from_candidate`, `save`, `load`, `compare`,
@@ -43,6 +53,7 @@ from typing import Any, Generic, TypeVar
 
 from pydantic import BaseModel, Field
 
+from qwen38_installer.compatibility.types import CompatibilityVerdict
 from qwen38_installer.core.types import SchemaVersioned
 from qwen38_installer.hardware.profile import HardwareProfile
 
@@ -62,19 +73,19 @@ class DecisionField(BaseModel, Generic[T]):
 class PlanDecision(BaseModel):
     """Décision de configuration retenue pour un déploiement (ÉTAPE 4.2 §12).
 
-    `backend_verdict` : PLACEHOLDER `Any` — devrait être `CompatibilityVerdict`
-    (compatibility/), non implémentable en ÉTAPE 5.1. Voir avertissement en
-    tête de module et `docs/handoffs/ARCHITECTURE_ISSUE_5.1.md`.
+    `backend_verdict` : `CompatibilityVerdict` (compatibility/), retypé
+    ÉTAPE 5.4.3 (Décision 10). Voir avertissement en tête de module.
     """
 
     backend: DecisionField[str]
     backend_version_or_commit: DecisionField[str]
-    # noqa E501 — texte du PLACEHOLDER conservé tel quel (ÉTAPE 5.1), ne pas
-    # modifier pendant l'ÉTAPE 5.2 (§33 du brief 5.2 : ne pas toucher aux 4
-    # champs `Any`). Voir ARCHITECTURE_DECISION_5.1A.md pour le retypage futur.
-    backend_verdict: Any = Field(
-        description="PLACEHOLDER — sera CompatibilityVerdict (compatibility/) à partir de l'ÉTAPE 5.2+."  # noqa: E501
-    )
+    # Retypé ÉTAPE 5.4.3 (Décision 10, DECISIONS_5.4.2A.md §14) : porte la
+    # décision retenue (verdict final), pas la trace complète — voir
+    # docstring de module pour la justification. Import
+    # `compatibility.types` autorisé pour `core` : c'est un SCHÉMA pur
+    # (ARCHITECTURE_DECISION_5.1A.md, OPTION C), jamais
+    # `compatibility.engine` (moteur, toujours interdit depuis `core/`).
+    backend_verdict: CompatibilityVerdict
     model_id: str
     model_revision: str | None = None
     quantization_id: DecisionField[str]

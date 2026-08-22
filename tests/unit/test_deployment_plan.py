@@ -4,16 +4,18 @@
 l'ÉTAPE 5.3 — ces tests utilisent désormais une vraie instance minimale de
 `HardwareProfile` (voir `_minimal_hardware_profile`), plus de dict factice.
 
-Les champs `memory_estimate`, `explanation` (DeploymentPlan) et
-`backend_verdict` (PlanDecision) restent des PLACEHOLDER `Any` — voir
-l'avertissement en tête de `core/deployment_plan.py` et
-`docs/handoffs/ARCHITECTURE_ISSUE_5.1.md`. Ces tests utilisent donc encore des
-valeurs factices simples (dict/str) pour ces trois champs, PAS de vraies
-instances de `MemoryEstimate`/`CompatibilityVerdict`/`ExplanationTrace` (qui
-n'existent pas encore)."""
+Les champs `memory_estimate`, `explanation` (DeploymentPlan) restent des
+PLACEHOLDER `Any` — voir l'avertissement en tête de
+`core/deployment_plan.py`. Ces tests utilisent donc encore des valeurs
+factices simples (dict/str) pour ces deux champs, PAS de vraies instances
+de `MemoryEstimate`/`ExplanationTrace` (qui n'existent pas encore).
+`backend_verdict` (PlanDecision) est retypé `CompatibilityVerdict` depuis
+l'ÉTAPE 5.4.3 — ces tests utilisent désormais une vraie valeur de l'enum
+(voir `_minimal_plan_decision`)."""
 
 import pytest
 from pydantic import ValidationError
+from qwen38_installer.compatibility.types import CompatibilityVerdict
 from qwen38_installer.core.deployment_plan import (
     DecisionField,
     DeploymentPlan,
@@ -77,7 +79,7 @@ def _minimal_plan_decision() -> PlanDecision:
     return PlanDecision(
         backend=DecisionField[str](value="llama.cpp", source="auto"),
         backend_version_or_commit=DecisionField[str](value="fc0fe40", source="auto"),
-        backend_verdict="SUPPORTED",  # PLACEHOLDER — sera CompatibilityVerdict (5.2+)
+        backend_verdict=CompatibilityVerdict.SUPPORTED,
         model_id="qwen3.8-27b",
         model_revision=None,
         quantization_id=DecisionField[str](value="Q4_K_M", source="auto"),

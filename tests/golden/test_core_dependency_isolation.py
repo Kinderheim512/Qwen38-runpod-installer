@@ -29,21 +29,26 @@ CORE_DIR = Path(__file__).resolve().parents[2] / "qwen38_installer" / "core"
 # Liste blanche explicite des modules SCHÉMAS métier autorisés depuis `core/`
 # (ARCHITECTURE_DECISION_5.1A.md §13/§15 point 1 : pas une règle générique,
 # un module nommé à chaque retypage). `hardware.profile` ajouté à l'ÉTAPE 5.3
-# (retypage de `DeploymentPlan.hardware_snapshot`).
+# (retypage de `DeploymentPlan.hardware_snapshot`). `compatibility.types`
+# ajouté à l'ÉTAPE 5.4.3 (retypage de `PlanDecision.backend_verdict`,
+# Décision 10, DECISIONS_5.4.2A.md §14).
 ALLOWED_BUSINESS_SCHEMA_MODULES = {
     "hardware.profile",
+    "compatibility.types",
 }
 
 # Modules MOTEUR toujours interdits depuis `core/`, même pour un domaine dont
 # le schéma est autorisé ci-dessus (ex. `hardware.detector`/`hardware.probes`
-# restent interdits alors que `hardware.profile` est autorisé).
+# restent interdits alors que `hardware.profile` est autorisé ;
+# `compatibility.engine` reste interdit alors que `compatibility.types` est
+# autorisé depuis l'ÉTAPE 5.4.3).
 FORBIDDEN_ENGINE_MODULES_BY_PACKAGE = {
     "hardware": {"hardware.detector", "hardware.probes"},
+    "compatibility": {"compatibility.engine"},
 }
 
 FORBIDDEN_TOP_LEVEL_PACKAGES = {
     "registry",
-    "compatibility",
     "memory",
     "decision",
     "fallback",
