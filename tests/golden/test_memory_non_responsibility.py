@@ -1,5 +1,7 @@
 """Test golden — `memory/` respecte son périmètre strict (ÉTAPE 4.2 §10,
-amendé par ÉTAPE 4.3 §1, ÉTAPE 5.5.1, `docs/handoffs/HANDOFF_5.5.0.md` §8/§9/§13).
+amendé par ÉTAPE 4.3 §1 ; ÉTAPE 5.5.1 (`docs/handoffs/HANDOFF_5.5.0.md`
+§8/§9/§13) ; étendu en ÉTAPE 5.5.2B (`docs/handoffs/DECISIONS_5.5.2A.md`
+R-5.5-1/2/3/4/14, qui prescrivent explicitement cette extension).
 
 Vérifie structurellement (analyse statique des imports, pas seulement une
 convention documentaire) que :
@@ -9,24 +11,35 @@ convention documentaire) que :
    `registry.*`, `hardware.*`, `decision`, `compatibility`, `download`,
    `runtime_manager`, `benchmark`, `diagnostics` (HANDOFF_5.5.0.md §10 :
    dépendances autorisées pour `memory/types.py` à cette étape).
-2. `memory/` (l'ensemble du sous-package existant à ce jour — `memory/engine.py`
-   n'existe pas encore, ÉTAPE 5.5.2B) n'importe jamais `decision.*`
-   (dépendance ABSOLUE interdite, HANDOFF_5.5.0.md §10 : « `decision.*` —
-   STRICTEMENT FORBIDDEN — dépendance interdite explicite §3 »), ni
-   `compatibility.*` (absent du contrat, `CompatibilityResult` confirmé
-   absent de la signature `estimate()`), ni `hardware.detector`/
+2. `memory/engine.py` (ÉTAPE 5.5.2B) n'importe, au sein du projet, QUE
+   `core`, `memory`, `registry` (R-5.5-1/R-5.5-2 : le graphe §3 — `memory
+   ──▶ registry` seul — prévaut sur le pseudocode illustratif §10, donc
+   `hardware.*` est EXCLU même sous forme de schéma pur, contrairement à
+   `compatibility/engine.py`).
+3. `memory/` (l'ensemble du sous-package, `types.py` et `engine.py`)
+   n'importe jamais `decision.*` (dépendance ABSOLUE interdite,
+   HANDOFF_5.5.0.md §10 : « `decision.*` — STRICTEMENT FORBIDDEN »), ni
+   `compatibility.*` (absent du contrat), ni `hardware.detector`/
    `hardware.probes` (aucune détection matérielle ne doit jamais être
-   déclenchée depuis `memory/`, même principe que pour `compatibility/`).
-   Note : `hardware.profile` (schéma pur) n'est PAS interdit ici — son statut
-   pour `memory/engine.py` reste une DÉCISION REQUISE (R-5.5-1/R-5.5-2,
-   différée à 5.5.2A) ; `memory/types.py`, lui, ne l'importe pas du tout à
-   cette étape (vérifié par le test 1 ci-dessus, liste blanche stricte).
-3. Aucune fonction/classe publique de `memory/types.py` ne suggère une
-   responsabilité de calcul mémoire final, de décision, de comparaison VRAM,
+   déclenchée depuis `memory/`), ni `benchmark.*` (R-5.5-14, DEFERRED —
+   `BenchmarkDatabase.get_calibrated` hors périmètre 5.5.2B), ni
+   `hardware.profile` (R-5.5-1/2, LOCKED : retiré de la signature réelle de
+   `estimate()`, contrairement à `compatibility/engine.py` qui l'autorise).
+4. Aucune fonction/classe publique de `memory/types.py`/`memory/engine.py`
+   ne suggère une responsabilité de décision finale, de comparaison VRAM,
    de téléchargement ou d'installation (garde-fou de nommage, même principe
-   que `test_compatibility_non_responsibility.py`).
-4. Aucun `memory/engine.py` n'existe encore (périmètre strict de 5.5.1 — le
-   moteur appartient à 5.5.2B, HANDOFF_5.5.0.md §16).
+   que `test_compatibility_non_responsibility.py`) ; le nom
+   `hardware_usable_vram` n'apparaît nulle part dans `memory/` (R-5.5-3,
+   DEFERRED à 5.6 — cette fonction n'appartient jamais à `memory/`).
+5. `memory/engine.py` ne construit jamais `UnknownComponentPolicy` lui-même
+   (ADR-004 : Memory Engine rapporte l'incertitude, ne décide jamais d'un
+   rejet — cette construction appartient exclusivement à
+   `decision/engine.py` via `.build()`, `memory/types.py` §
+   docstring).
+6. Aucune division par `tensor_parallel_degree` n'apparaît dans le code
+   source de `memory/engine.py` (R-5.5-4 : formule de répartition
+   multi-GPU BLOCKED, refus explicite implémenté à la place — garde-fou
+   textuel complémentaire au test fonctionnel unitaire).
 
 Complète (sans les dupliquer) `tests/golden/test_core_dependency_isolation.py`
 et `tests/golden/test_compatibility_non_responsibility.py`, qui vérifient le
@@ -80,6 +93,16 @@ FORBIDDEN_TOP_LEVEL_PACKAGES = {
 # même principe absolu que pour Compatibility »).
 FORBIDDEN_HARDWARE_ENGINE_MODULES = {"hardware.detector", "hardware.probes"}
 
+# Dépendances `qwen38_installer.*` autorisées pour `memory/engine.py`
+# (R-5.5-1/R-5.5-2, LOCKED : le graphe §3 — `memory ──▶ registry` seul —
+# prévaut sur le pseudocode illustratif §10, qui mentionnait `hardware`
+# dans la signature sans jamais la déréférencer). Contrairement à
+# `compatibility/engine.py`, `hardware.profile` (schéma pur) N'EST PAS
+# autorisé ici : R-5.5-1 tranche explicitement contre son import, même sous
+# `TYPE_CHECKING` (DECISIONS_5.5.2A.md R-5.5-1, « Conséquences sur les
+# tests »).
+ALLOWED_INTERNAL_SUBPACKAGES_FOR_ENGINE = {"core", "memory", "registry"}
+
 
 def _imported_qwen38_installer_subpackages(py_file: Path) -> set[str]:
     tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
@@ -119,14 +142,86 @@ def test_memory_types_module_exists() -> None:
     assert TYPES_FILE.is_file()
 
 
-def test_memory_engine_does_not_exist_yet() -> None:
-    """Périmètre strict de 5.5.1 (HANDOFF_5.5.0.md §16) : `memory/engine.py`
-    appartient à 5.5.2B, pas à cette étape. Ce test échouera intentionnellement
-    dès que 5.5.2B créera ce fichier — il devra alors être retiré/adapté par
-    l'étape qui l'implémente, pas silencieusement contourné avant."""
-    assert not ENGINE_FILE.exists(), (
-        "memory/engine.py existe déjà — hors périmètre strict de l'ÉTAPE 5.5.1 "
-        "(HANDOFF_5.5.0.md §16 : le moteur appartient à 5.5.2B)"
+def test_memory_engine_module_exists() -> None:
+    """ÉTAPE 5.5.2B : `memory/engine.py` est désormais implémenté — le test
+    5.5.1 qui vérifiait son absence (`test_memory_engine_does_not_exist_yet`)
+    a été retiré ici, conformément à sa propre docstring (« devra être
+    retiré/adapté par l'étape qui l'implémente, pas silencieusement
+    contourné avant »)."""
+    assert ENGINE_FILE.is_file()
+
+
+def test_memory_engine_module_only_imports_core_memory_registry() -> None:
+    """`memory/engine.py` n'importe, au sein du projet, QUE `core`,
+    `memory` (son propre package, `memory.types`), `registry` — jamais
+    `hardware` (y compris `hardware.profile`, R-5.5-1/2, LOCKED), `decision`,
+    `compatibility`, `benchmark` (R-5.5-14, DEFERRED), `download`,
+    `runtime_manager`."""
+    imported = _imported_qwen38_installer_subpackages(ENGINE_FILE)
+    assert imported <= ALLOWED_INTERNAL_SUBPACKAGES_FOR_ENGINE, (
+        f"memory/engine.py importe : {imported} "
+        f"(seul {ALLOWED_INTERNAL_SUBPACKAGES_FOR_ENGINE} est autorisé, "
+        "DECISIONS_5.5.2A.md R-5.5-1/R-5.5-2)"
+    )
+
+
+def test_memory_engine_never_imports_hardware_even_typing_only() -> None:
+    """R-5.5-1, « Conséquences sur les tests » (LOCKED) : aucun import de
+    `qwen38_installer.hardware.*`, sous aucune forme (y compris
+    `TYPE_CHECKING`), dans `memory/engine.py` — le golden test d'isolation
+    5.5.1 étendu explicitement à `engine.py`."""
+    dotted = _dotted_imports(ENGINE_FILE)
+    hardware_imports = {d for d in dotted if d.startswith("qwen38_installer.hardware")}
+    assert not hardware_imports, (
+        f"memory/engine.py importe hardware.* : {hardware_imports} "
+        "(interdit, R-5.5-1/R-5.5-2, LOCKED)"
+    )
+
+
+def test_memory_engine_never_imports_benchmark() -> None:
+    """R-5.5-14, DEFERRED : `BenchmarkDatabase.get_calibrated` est hors
+    périmètre 5.5.2B — `memory/engine.py` n'importe jamais `benchmark.*`."""
+    dotted = _dotted_imports(ENGINE_FILE)
+    benchmark_imports = {d for d in dotted if d.startswith("qwen38_installer.benchmark")}
+    assert not benchmark_imports, (
+        f"memory/engine.py importe benchmark.* : {benchmark_imports} (interdit, R-5.5-14)"
+    )
+
+
+def test_memory_engine_never_names_hardware_usable_vram() -> None:
+    """R-5.5-3, DEFERRED (à 5.6) : `hardware_usable_vram()` n'est ni
+    importée, ni appelée, ni définie dans `memory/` — garde-fou contre une
+    dérive de périmètre qui la réintroduirait par erreur."""
+    source = ENGINE_FILE.read_text(encoding="utf-8")
+    assert "hardware_usable_vram" not in source, (
+        "memory/engine.py référence 'hardware_usable_vram' — cette fonction "
+        "appartient exclusivement à decision/engine.py (R-5.5-3, DEFERRED à 5.6)"
+    )
+
+
+def test_memory_engine_never_constructs_unknown_component_policy() -> None:
+    """ADR-004 / `memory/types.py` docstring : `UnknownComponentPolicy` est
+    construite exclusivement par `decision/engine.py` via `.build()` —
+    jamais par `MemoryEngine` lui-même."""
+    source = ENGINE_FILE.read_text(encoding="utf-8")
+    constructs_policy = (
+        "UnknownComponentPolicy(" in source or "UnknownComponentPolicy.build" in source
+    )
+    assert not constructs_policy, (
+        "memory/engine.py construit UnknownComponentPolicy — responsabilité "
+        "exclusive de decision/engine.py (ADR-004)"
+    )
+
+
+def test_memory_engine_never_divides_by_tensor_parallel_degree() -> None:
+    """R-5.5-4 (LOCKED, comportement de refus) : aucune formule de
+    répartition par `tensor_parallel_degree` n'est implémentée — garde-fou
+    textuel complémentaire au test fonctionnel unitaire
+    (`tests/unit/memory/test_engine.py`)."""
+    source = ENGINE_FILE.read_text(encoding="utf-8")
+    assert "/ tensor_parallel_degree" not in source and "/tensor_parallel_degree" not in source, (
+        "memory/engine.py contient une division par tensor_parallel_degree — "
+        "formule de répartition multi-GPU BLOCKED (R-5.5-4), non implémentable"
     )
 
 
@@ -181,6 +276,7 @@ def test_memory_types_has_no_decision_or_hardware_computation_functions() -> Non
     responsabilités appartiennent à `memory/engine.py` (calcul des
     composants) et `decision/engine.py` (comparaison, rejet), jamais à ce
     module de schémas."""
+    import qwen38_installer.memory.engine as memory_engine
     import qwen38_installer.memory.types as memory_types
 
     forbidden_name_fragments = (
@@ -192,14 +288,15 @@ def test_memory_types_has_no_decision_or_hardware_computation_functions() -> Non
         "hardware_usable_vram",
         "reject",
     )
-    public_names = [name for name in dir(memory_types) if not name.startswith("_")]
-    for name in public_names:
-        lowered = name.lower()
-        for fragment in forbidden_name_fragments:
-            assert fragment not in lowered, (
-                f"'{name}' exposé par memory/types.py suggère une responsabilité "
-                f"de décision finale/téléchargement/installation ('{fragment}')"
-            )
+    for module in (memory_types, memory_engine):
+        public_names = [name for name in dir(module) if not name.startswith("_")]
+        for name in public_names:
+            lowered = name.lower()
+            for fragment in forbidden_name_fragments:
+                assert fragment not in lowered, (
+                    f"'{name}' exposé par {module.__name__} suggère une responsabilité "
+                    f"de décision finale/téléchargement/installation ('{fragment}')"
+                )
 
 
 def test_memory_types_has_no_price_field() -> None:
