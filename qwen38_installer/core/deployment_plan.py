@@ -32,10 +32,32 @@ passe de `Any` à `CompatibilityVerdict`, en important exclusivement
 `CompatibilityEngine` : ce champ reçoit une valeur déjà calculée par
 l'appelant (futur Decision Engine, ÉTAPE 5.6, hors périmètre ici).
 
-Les deux autres champs PLACEHOLDER (`memory_estimate`, `explanation`)
-restent `Any` jusqu'à l'implémentation de leurs modules respectifs (5.5
-Memory, 5.12 Diagnostics) — voir ARCHITECTURE_DECISION_5.1A.md §13 (plan
-de migration) pour l'ordre prévu.
+Troisième retypage réalisé à l'ÉTAPE 5.5.3B (proposition de numérotation
+par analogie avec 5.4.3A/5.4.3B, non officiellement présente dans le dépôt
+avant cette étape ; design préalable non commité) : `DeploymentPlan.memory_estimate`
+passe de `Any` à `MemoryEstimate`, en important exclusivement
+`qwen38_installer.memory.types` (schéma pur) — jamais `memory.engine`
+(moteur, toujours interdit depuis `core/`). Champ OBLIGATOIRE, sans
+défaut, comme `backend_verdict` : aucune décision antérieure ne
+pré-tranchait ce point pour `memory_estimate` (contrairement à
+`backend_verdict`, déjà tranché par `DECISIONS_5.4.2A.md` §14) — décidé
+explicitement à cette étape. Le cas nominal actuel de `MemoryEngine`
+(`total_value_mib=None`, `total_confidence=Confidence.UNKNOWN`) est un
+`MemoryEstimate` parfaitement valide et doit être accepté tel quel :
+`memory/types.py` ne porte aucun validateur imposant une cohérence entre
+`total_value_mib`/`total_confidence`, ce comportement est hérité, pas
+modifié ici. `DeploymentPlan` ne construit ni n'appelle `MemoryEngine` :
+ce champ reçoit une valeur déjà calculée par l'appelant (futur Decision
+Engine, ÉTAPE 5.6, hors périmètre ici).
+
+Sérialisation de `memory_estimate` et `frozen=True` de `DeploymentPlan`
+restent explicitement TBD — non résolus par ce retypage, par cohérence
+avec `hardware_snapshot` (même nuance non tranchée depuis l'ÉTAPE 5.3, voir
+ARCHITECTURE_DECISION_5.1A.md §15 point 3).
+
+Le champ PLACEHOLDER restant (`explanation`) reste `Any` jusqu'à
+l'implémentation de son module (5.12 Diagnostics) — voir
+ARCHITECTURE_DECISION_5.1A.md §13 (plan de migration) pour l'ordre prévu.
 
 Conséquence inchangée : les méthodes opérationnelles de `DeploymentPlan`
 définies par ÉTAPE 4.2 §12 (`from_candidate`, `save`, `load`, `compare`,
@@ -56,6 +78,7 @@ from pydantic import BaseModel, Field
 from qwen38_installer.compatibility.types import CompatibilityVerdict
 from qwen38_installer.core.types import SchemaVersioned
 from qwen38_installer.hardware.profile import HardwareProfile
+from qwen38_installer.memory.types import MemoryEstimate
 
 T = TypeVar("T")
 
@@ -108,16 +131,17 @@ class FallbackAttempt(BaseModel):
 class DeploymentPlan(SchemaVersioned):
     """Plan de déploiement complet (ÉTAPE 4.2 §12).
 
-    Champs PLACEHOLDER restants (`Any`) — voir avertissement en tête de
+    Champ PLACEHOLDER restant (`Any`) — voir avertissement en tête de
     module :
 
-    - `memory_estimate` : sera `MemoryEstimate` (memory/, ÉTAPE 5.5).
     - `explanation` : sera `ExplanationTrace` (diagnostics/, ÉTAPE 5.12) —
       déjà noté comme référence différée dans le pseudo-code ÉTAPE 4.2 §12
       lui-même (`explanation: "ExplanationTrace"`, en forward reference).
 
     `hardware_snapshot` est retypé `HardwareProfile` (hardware/profile.py)
-    depuis l'ÉTAPE 5.3 — voir avertissement en tête de module.
+    depuis l'ÉTAPE 5.3, `memory_estimate` est retypé `MemoryEstimate`
+    (memory/types.py) depuis l'ÉTAPE 5.5.3B — voir avertissement en tête
+    de module.
 
     Immutabilité : le contrat ÉTAPE 4.2 §12 ne déclare pas explicitement ce
     modèle `frozen`. L'ÉTAPE 5.1 §21 demande de ne pas inventer de stratégie
@@ -134,9 +158,7 @@ class DeploymentPlan(SchemaVersioned):
     installer_version: str
     hardware_snapshot: HardwareProfile
     decision: PlanDecision
-    memory_estimate: Any = Field(
-        description="PLACEHOLDER — sera MemoryEstimate (memory/) à partir de l'ÉTAPE 5.2+."
-    )
+    memory_estimate: MemoryEstimate
     explanation: Any = Field(
         description="PLACEHOLDER — sera ExplanationTrace (diagnostics/) à partir de l'ÉTAPE 5.2+."
     )

@@ -11,6 +11,7 @@ from __future__ import annotations
 from unittest.mock import patch
 
 from qwen38_installer.core.deployment_plan import DecisionField, DeploymentPlan, PlanDecision
+from qwen38_installer.core.types import Confidence
 from qwen38_installer.hardware.detector import HardwareDetector
 from qwen38_installer.hardware.probes import NvidiaSmiProbeResult, NvidiaSmiStatus
 from qwen38_installer.hardware.profile import (
@@ -19,6 +20,7 @@ from qwen38_installer.hardware.profile import (
     HardwareProfile,
     StorageMount,
 )
+from qwen38_installer.memory.types import ComponentEstimate, MemoryEstimate
 from qwen38_installer.registry.quantizations import QualityTier, QuantizationDescriptor
 
 _CPU = ("AMD EPYC 7763", 32, 64)
@@ -87,7 +89,16 @@ def test_detected_profile_embeds_into_deployment_plan() -> None:
             tensor_parallel=DecisionField[bool](value=False, source="auto"),
             gpu_indices=[0],
         ),
-        memory_estimate={"placeholder": True},
+        memory_estimate=MemoryEstimate(
+            components={
+                "gdn_state": ComponentEstimate(value_mib=None, confidence=Confidence.UNKNOWN),
+            },
+            total_value_mib=None,
+            total_confidence=Confidence.UNKNOWN,
+            safety_margin_applied_mib=0,
+            unknown_components=["gdn_state"],
+            assumptions=[],
+        ),
         explanation="TBD",
         ports={"api": [8000]},
         storage_paths={"models": "/workspace/models"},

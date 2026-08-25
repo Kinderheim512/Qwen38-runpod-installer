@@ -31,25 +31,30 @@ CORE_DIR = Path(__file__).resolve().parents[2] / "qwen38_installer" / "core"
 # un module nommé à chaque retypage). `hardware.profile` ajouté à l'ÉTAPE 5.3
 # (retypage de `DeploymentPlan.hardware_snapshot`). `compatibility.types`
 # ajouté à l'ÉTAPE 5.4.3 (retypage de `PlanDecision.backend_verdict`,
-# Décision 10, DECISIONS_5.4.2A.md §14).
+# Décision 10, DECISIONS_5.4.2A.md §14). `memory.types` ajouté à l'ÉTAPE
+# 5.5.3B (retypage de `DeploymentPlan.memory_estimate`, champ obligatoire
+# sans décision antérieure équivalente — tranché par le design non commité
+# de cette étape).
 ALLOWED_BUSINESS_SCHEMA_MODULES = {
     "hardware.profile",
     "compatibility.types",
+    "memory.types",
 }
 
 # Modules MOTEUR toujours interdits depuis `core/`, même pour un domaine dont
 # le schéma est autorisé ci-dessus (ex. `hardware.detector`/`hardware.probes`
 # restent interdits alors que `hardware.profile` est autorisé ;
 # `compatibility.engine` reste interdit alors que `compatibility.types` est
-# autorisé depuis l'ÉTAPE 5.4.3).
+# autorisé depuis l'ÉTAPE 5.4.3 ; `memory.engine` reste interdit alors que
+# `memory.types` est autorisé depuis l'ÉTAPE 5.5.3B).
 FORBIDDEN_ENGINE_MODULES_BY_PACKAGE = {
     "hardware": {"hardware.detector", "hardware.probes"},
     "compatibility": {"compatibility.engine"},
+    "memory": {"memory.engine"},
 }
 
 FORBIDDEN_TOP_LEVEL_PACKAGES = {
     "registry",
-    "memory",
     "decision",
     "fallback",
     "download",

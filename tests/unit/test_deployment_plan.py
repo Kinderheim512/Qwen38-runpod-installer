@@ -4,11 +4,14 @@
 l'ÉTAPE 5.3 — ces tests utilisent désormais une vraie instance minimale de
 `HardwareProfile` (voir `_minimal_hardware_profile`), plus de dict factice.
 
-Les champs `memory_estimate`, `explanation` (DeploymentPlan) restent des
-PLACEHOLDER `Any` — voir l'avertissement en tête de
-`core/deployment_plan.py`. Ces tests utilisent donc encore des valeurs
-factices simples (dict/str) pour ces deux champs, PAS de vraies instances
-de `MemoryEstimate`/`ExplanationTrace` (qui n'existent pas encore).
+`memory_estimate` (DeploymentPlan) est retypé `MemoryEstimate` depuis
+l'ÉTAPE 5.5.3B — ces tests utilisent désormais une vraie instance minimale
+(voir `_minimal_memory_estimate`), plus de dict factice.
+
+Le champ `explanation` (DeploymentPlan) reste un PLACEHOLDER `Any` — voir
+l'avertissement en tête de `core/deployment_plan.py`. Ce test utilise donc
+encore une valeur factice simple (str) pour ce champ, PAS une vraie
+instance d'`ExplanationTrace` (qui n'existe pas encore).
 `backend_verdict` (PlanDecision) est retypé `CompatibilityVerdict` depuis
 l'ÉTAPE 5.4.3 — ces tests utilisent désormais une vraie valeur de l'enum
 (voir `_minimal_plan_decision`)."""
@@ -22,6 +25,7 @@ from qwen38_installer.core.deployment_plan import (
     FallbackAttempt,
     PlanDecision,
 )
+from qwen38_installer.core.types import Confidence
 from qwen38_installer.hardware.profile import (
     GpuArchitectureFamily,
     GpuRaw,
@@ -31,6 +35,7 @@ from qwen38_installer.hardware.profile import (
     StorageMount,
     VramSafetyClass,
 )
+from qwen38_installer.memory.types import ComponentEstimate, MemoryEstimate
 
 
 def _minimal_hardware_profile() -> HardwareProfile:
@@ -75,6 +80,22 @@ def _minimal_hardware_profile() -> HardwareProfile:
     )
 
 
+def _minimal_memory_estimate() -> MemoryEstimate:
+    """Reflète le cas nominal actuel réel de `MemoryEngine.estimate()`
+    (ÉTAPE 5.5.2B) : `total_value_mib=None`, `total_confidence=UNKNOWN` —
+    un `MemoryEstimate` parfaitement valide, pas un cas limite."""
+    return MemoryEstimate(
+        components={
+            "gdn_state": ComponentEstimate(value_mib=None, confidence=Confidence.UNKNOWN),
+        },
+        total_value_mib=None,
+        total_confidence=Confidence.UNKNOWN,
+        safety_margin_applied_mib=0,
+        unknown_components=["gdn_state"],
+        assumptions=[],
+    )
+
+
 def _minimal_plan_decision() -> PlanDecision:
     return PlanDecision(
         backend=DecisionField[str](value="llama.cpp", source="auto"),
@@ -100,7 +121,7 @@ def _minimal_plan() -> DeploymentPlan:
         installer_version="0.0.0.dev0",
         hardware_snapshot=_minimal_hardware_profile(),
         decision=_minimal_plan_decision(),
-        memory_estimate={"placeholder": True},  # PLACEHOLDER — sera MemoryEstimate (5.2+)
+        memory_estimate=_minimal_memory_estimate(),
         explanation="TBD",  # PLACEHOLDER — sera ExplanationTrace (5.2+)
         ports={"api": [8000]},
         storage_paths={"models": "/workspace/models"},
@@ -149,7 +170,7 @@ def test_deployment_plan_requires_schema_version() -> None:
             installer_version="v",
             hardware_snapshot=_minimal_hardware_profile(),
             decision=_minimal_plan_decision(),
-            memory_estimate={},
+            memory_estimate=_minimal_memory_estimate(),
             explanation="TBD",
             ports={},
             storage_paths={},
@@ -204,3 +225,53 @@ def test_deployment_plan_does_not_reject_unrelated_business_constraints() -> Non
     Decision/Compatibility Engine, ÉTAPE 5.1 §23)."""
     plan = _minimal_plan()
     assert plan.decision.context.value == 8192
+
+
+def test_memory_estimate_accepts_unknown_total_confidence() -> None:
+    """Cas nominal actuel réel de `MemoryEngine.estimate()` (ÉTAPE 5.5.2B) :
+    `total_value_mib=None`, `total_confidence=Confidence.UNKNOWN` est un
+    `MemoryEstimate` parfaitement valide, pas un cas limite — doit être
+    accepté sans erreur par `DeploymentPlan` (ÉTAPE 5.5.3B)."""
+    plan = _minimal_plan()
+    assert plan.memory_estimate.total_value_mib is None
+    assert plan.memory_estimate.total_confidence == Confidence.UNKNOWN
+
+
+def test_memory_estimate_is_mandatory() -> None:
+    """`DeploymentPlan.memory_estimate` est obligatoire depuis l'ÉTAPE
+    5.5.3B (décision opérateur, aucun défaut, aucun `Optional`) — omettre
+    ce champ doit lever `ValidationError`."""
+    with pytest.raises(ValidationError):
+        DeploymentPlan(
+            schema_version="1.0.0",
+            plan_id="p",
+            created_at="t",
+            installer_version="v",
+            hardware_snapshot=_minimal_hardware_profile(),
+            decision=_minimal_plan_decision(),
+            explanation="TBD",
+            ports={},
+            storage_paths={},
+            environment_variables={},
+            validation_plan=[],
+        )  # type: ignore[call-arg]
+
+
+def test_memory_estimate_rejects_none() -> None:
+    """`memory_estimate: MemoryEstimate` n'accepte pas `None` — pas de
+    `Optional`/`| None` (décision opérateur, ÉTAPE 5.5.3B)."""
+    with pytest.raises(ValidationError):
+        DeploymentPlan(
+            schema_version="1.0.0",
+            plan_id="p",
+            created_at="t",
+            installer_version="v",
+            hardware_snapshot=_minimal_hardware_profile(),
+            decision=_minimal_plan_decision(),
+            memory_estimate=None,  # type: ignore[arg-type]
+            explanation="TBD",
+            ports={},
+            storage_paths={},
+            environment_variables={},
+            validation_plan=[],
+        )
